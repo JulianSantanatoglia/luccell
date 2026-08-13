@@ -72,3 +72,15 @@ export interface CartLine {
 }
 
 export type FulfillmentMethod = "recogida" | "envio";
+
+export interface Coupon {
+  id: string;
+  code: string;
+  discountType: "percentage" | "fixed";
+  discountValue: number;
+  minSubtotal: number;
+  expiresAt: string | null;
+  active: boolean;
+  usageLimit: number | null;
+  timesUsed: number;
+}

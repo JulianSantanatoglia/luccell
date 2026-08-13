@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { Download, Plus, Search, Trash2 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useCatalog } from "../../context/CatalogContext";
 import { mapProduct, type DbProductRow } from "../../lib/mapProduct";
 import { totalStock } from "../../lib/catalog";
 import { formatPrice } from "../../lib/format";
+import { downloadCsv } from "../../lib/csv";
 import { ProductIllustration } from "../../components/illustrations/ProductIllustration";
 import type { Product } from "../../types";
 
@@ -55,6 +56,22 @@ export function AdminProductsPage() {
 
   const filtered = products.filter((p) => p.title.toLowerCase().includes(query.toLowerCase()));
 
+  function handleExport() {
+    downloadCsv(
+      "productos.csv",
+      filtered.map((p) => ({
+        titulo: p.title,
+        slug: p.slug,
+        categoria: getCategory(p.categoryId)?.name ?? "",
+        marca: getBrand(p.brandId)?.name ?? "",
+        precio: p.price,
+        precio_anterior: p.compareAtPrice ?? "",
+        stock_total: totalStock(p),
+        activo: p.active ? "si" : "no",
+      }))
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -62,12 +79,20 @@ export function AdminProductsPage() {
           <h1 className="text-2xl font-bold text-ink-900">Productos</h1>
           <p className="text-sm text-ink-500">{products.length} productos en catálogo</p>
         </div>
-        <Link
-          to="/admin/productos/nuevo"
-          className="flex items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-500"
-        >
-          <Plus size={16} /> Nuevo producto
-        </Link>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleExport}
+            className="flex items-center gap-1.5 rounded-full border border-ink-200 px-4 py-2.5 text-sm font-medium text-ink-700 hover:border-brand-400"
+          >
+            <Download size={16} /> Exportar CSV
+          </button>
+          <Link
+            to="/admin/productos/nuevo"
+            className="flex items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-500"
+          >
+            <Plus size={16} /> Nuevo producto
+          </Link>
+        </div>
       </div>
 
       <div className="flex items-center gap-2 rounded-full border border-ink-200 bg-white px-4 py-2.5">

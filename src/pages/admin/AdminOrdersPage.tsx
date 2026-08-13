@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ChevronRight, Store, Truck } from "lucide-react";
+import { ChevronRight, Download, Store, Truck } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { formatPrice } from "../../lib/format";
+import { downloadCsv } from "../../lib/csv";
 
 interface OrderRow {
   id: string;
@@ -53,6 +54,20 @@ export function AdminOrdersPage() {
 
   const filtered = statusFilter === "todos" ? orders : orders.filter((o) => o.status === statusFilter);
 
+  function handleExport() {
+    downloadCsv(
+      "pedidos.csv",
+      filtered.map((o) => ({
+        numero: o.order_number,
+        cliente: o.contact_name,
+        entrega: o.fulfillment,
+        estado: STATUS_LABELS[o.status] ?? o.status,
+        total: o.total,
+        fecha: new Date(o.created_at).toLocaleString("es-ES"),
+      }))
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -60,16 +75,24 @@ export function AdminOrdersPage() {
           <h1 className="text-2xl font-bold text-ink-900">Pedidos</h1>
           <p className="text-sm text-ink-500">{orders.length} pedidos totales</p>
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-full border border-ink-200 bg-white px-4 py-2 text-sm text-ink-700"
-        >
-          <option value="todos">Todos los estados</option>
-          {Object.entries(STATUS_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleExport}
+            className="flex items-center gap-1.5 rounded-full border border-ink-200 bg-white px-4 py-2.5 text-sm font-medium text-ink-700 hover:border-brand-400"
+          >
+            <Download size={16} /> Exportar CSV
+          </button>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-full border border-ink-200 bg-white px-4 py-2 text-sm text-ink-700"
+          >
+            <option value="todos">Todos los estados</option>
+            {Object.entries(STATUS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {loading ? (

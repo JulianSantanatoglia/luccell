@@ -1,12 +1,16 @@
 import { NavLink, Navigate, Outlet, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { LayoutDashboard, LogOut, Package, Receipt, Store } from "lucide-react";
+import { LayoutDashboard, LogOut, Package, Receipt, ShoppingBag, Store, Tag, Users } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 
 const NAV_ITEMS = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/admin/productos", label: "Productos", icon: Package },
   { to: "/admin/pedidos", label: "Pedidos", icon: Receipt },
+  { to: "/admin/clientes", label: "Clientes", icon: Users },
+  { to: "/admin/cupones", label: "Cupones", icon: Tag },
+  { to: "/admin/catalogo", label: "Categorías y marcas", icon: Store },
+  { to: "/admin/tpv", label: "TPV", icon: ShoppingBag },
 ];
 
 export function AdminLayout() {

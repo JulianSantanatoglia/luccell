@@ -16,6 +16,10 @@ import { AdminProductsPage } from "./pages/admin/AdminProductsPage";
 import { AdminProductFormPage } from "./pages/admin/AdminProductFormPage";
 import { AdminOrdersPage } from "./pages/admin/AdminOrdersPage";
 import { AdminOrderDetailPage } from "./pages/admin/AdminOrderDetailPage";
+import { AdminCouponsPage } from "./pages/admin/AdminCouponsPage";
+import { AdminCustomersPage } from "./pages/admin/AdminCustomersPage";
+import { AdminCatalogSettingsPage } from "./pages/admin/AdminCatalogSettingsPage";
+import { AdminTpvPage } from "./pages/admin/AdminTpvPage";
 
 export default function App() {
   return (
@@ -40,6 +44,10 @@ export default function App() {
         <Route path="productos/:id" element={<AdminProductFormPage />} />
         <Route path="pedidos" element={<AdminOrdersPage />} />
         <Route path="pedidos/:id" element={<AdminOrderDetailPage />} />
+        <Route path="clientes" element={<AdminCustomersPage />} />
+        <Route path="cupones" element={<AdminCouponsPage />} />
+        <Route path="catalogo" element={<AdminCatalogSettingsPage />} />
+        <Route path="tpv" element={<AdminTpvPage />} />
       </Route>
     </Routes>
   );

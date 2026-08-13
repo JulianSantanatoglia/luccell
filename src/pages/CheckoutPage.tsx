@@ -1,13 +1,13 @@
 import { type FormEvent, useMemo, useState, type ReactNode } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { CreditCard, Fingerprint, Lock, ShieldCheck, Store, Truck, Wallet, Zap } from "lucide-react";
+import { Check, CreditCard, Fingerprint, Lock, ShieldCheck, Store, Tag, Truck, Wallet, X, Zap } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import { useCatalog } from "../context/CatalogContext";
 import { useAuth } from "../context/AuthContext";
 import { supabase } from "../lib/supabase";
 import { formatPrice } from "../lib/format";
-import type { FulfillmentMethod } from "../types";
+import type { Coupon, FulfillmentMethod } from "../types";
 
 const FREE_SHIPPING_THRESHOLD = 40;
 const SHIPPING_RATES = { estandar: 3.99, urgente: 6.99 } as const;
@@ -25,13 +25,77 @@ export function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const [couponInput, setCouponInput] = useState("");
+  const [coupon, setCoupon] = useState<Coupon | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+
   const shippingCost = useMemo(() => {
     if (fulfillment === "recogida") return 0;
     if (shippingMethod === "estandar" && subtotal >= FREE_SHIPPING_THRESHOLD) return 0;
     return SHIPPING_RATES[shippingMethod];
   }, [fulfillment, shippingMethod, subtotal]);
 
-  const total = subtotal + shippingCost;
+  const discountAmount = useMemo(() => {
+    if (!coupon) return 0;
+    const raw = coupon.discountType === "percentage" ? (subtotal * coupon.discountValue) / 100 : coupon.discountValue;
+    return Math.min(raw, subtotal);
+  }, [coupon, subtotal]);
+
+  const total = Math.max(0, subtotal - discountAmount + shippingCost);
+
+  async function handleApplyCoupon() {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    setCheckingCoupon(true);
+    setCouponError(null);
+
+    const { data, error } = await supabase.from("coupons").select("*").eq("code", code).eq("active", true).maybeSingle();
+
+    if (error || !data) {
+      setCouponError("Cupón no válido.");
+      setCoupon(null);
+      setCheckingCoupon(false);
+      return;
+    }
+    if (data.expires_at && new Date(data.expires_at) < new Date()) {
+      setCouponError("Este cupón venció.");
+      setCoupon(null);
+      setCheckingCoupon(false);
+      return;
+    }
+    if (data.usage_limit != null && data.times_used >= data.usage_limit) {
+      setCouponError("Este cupón alcanzó su límite de usos.");
+      setCoupon(null);
+      setCheckingCoupon(false);
+      return;
+    }
+    if (subtotal < Number(data.min_subtotal)) {
+      setCouponError(`Necesitás un mínimo de ${formatPrice(Number(data.min_subtotal))} para usar este cupón.`);
+      setCoupon(null);
+      setCheckingCoupon(false);
+      return;
+    }
+
+    setCoupon({
+      id: data.id,
+      code: data.code,
+      discountType: data.discount_type,
+      discountValue: Number(data.discount_value),
+      minSubtotal: Number(data.min_subtotal),
+      expiresAt: data.expires_at,
+      active: data.active,
+      usageLimit: data.usage_limit,
+      timesUsed: data.times_used,
+    });
+    setCheckingCoupon(false);
+  }
+
+  function handleRemoveCoupon() {
+    setCoupon(null);
+    setCouponInput("");
+    setCouponError(null);
+  }
 
   // El guard de carrito vacío no debe dispararse tras confirmar el pedido,
   // aunque clear() vacíe el carrito antes de que la navegación surta efecto.
@@ -65,6 +129,8 @@ export function CheckoutPage() {
       payment_method: paymentMethod,
       subtotal,
       shipping_cost: shippingCost,
+      discount_amount: discountAmount,
+      coupon_code: coupon?.code ?? null,
       total,
     });
 
@@ -92,6 +158,15 @@ export function CheckoutPage() {
     if (itemsError) {
       setSubmitError("El pedido se creó pero hubo un problema guardando los productos. Contactanos con tu número de pedido.");
       setSubmitting(false);
+      return;
+    }
+
+    await Promise.all(
+      lines.map((line) => supabase.rpc("decrement_variant_stock", { p_variant_id: line.variantId, p_quantity: line.quantity }))
+    );
+
+    if (coupon) {
+      await supabase.rpc("increment_coupon_usage", { p_code: coupon.code });
     }
 
     setOrderPlaced(true);
@@ -223,11 +298,51 @@ export function CheckoutPage() {
               );
             })}
           </ul>
+
+          <div className="border-t border-ink-100 pt-3">
+            {coupon ? (
+              <div className="flex items-center justify-between rounded-xl bg-success-500/10 px-3 py-2 text-sm">
+                <span className="flex items-center gap-1.5 font-medium text-success-500">
+                  <Tag size={14} /> {coupon.code}
+                </span>
+                <button type="button" onClick={handleRemoveCoupon} className="text-ink-400 hover:text-accent-500">
+                  <X size={14} />
+                </button>
+              </div>
+            ) : (
+              <div>
+                <div className="flex gap-2">
+                  <input
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value)}
+                    placeholder="Código de cupón"
+                    className="w-full rounded-xl border border-ink-200 px-3 py-2 text-sm outline-none focus:border-brand-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleApplyCoupon}
+                    disabled={checkingCoupon || !couponInput.trim()}
+                    className="shrink-0 rounded-xl bg-ink-100 px-3 py-2 text-sm font-medium text-ink-700 disabled:opacity-50"
+                  >
+                    {checkingCoupon ? "..." : <Check size={16} />}
+                  </button>
+                </div>
+                {couponError && <p className="mt-1.5 text-xs text-accent-500">{couponError}</p>}
+              </div>
+            )}
+          </div>
+
           <div className="space-y-1.5 border-t border-ink-100 pt-3 text-sm">
             <div className="flex justify-between text-ink-600">
               <span>Subtotal</span>
               <span>{formatPrice(subtotal)}</span>
             </div>
+            {discountAmount > 0 && (
+              <div className="flex justify-between text-success-500">
+                <span>Descuento</span>
+                <span>−{formatPrice(discountAmount)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-ink-600">
               <span>Envío</span>
               <span>{shippingCost === 0 ? "Gratis" : formatPrice(shippingCost)}</span>
