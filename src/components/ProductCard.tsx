@@ -23,6 +23,7 @@ export function ProductCard({ product }: { product: Product }) {
           accent={category?.color ?? "#7c3aed"}
           className="h-full w-full transition-transform duration-500 ease-out group-hover:scale-110"
         />
+        <div className="pointer-events-none absolute inset-0 -translate-x-full -skew-x-12 bg-gradient-to-r from-transparent via-white/40 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-full" />
         <div className="absolute left-3 top-3 flex flex-col gap-1.5">
           {product.onSale && (
             <span className="rounded-full bg-accent-500 px-2.5 py-1 text-xs font-semibold text-white">Oferta</span>

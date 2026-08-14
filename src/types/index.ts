@@ -84,3 +84,36 @@ export interface Coupon {
   usageLimit: number | null;
   timesUsed: number;
 }
+
+export interface BusinessSettings {
+  legalName: string;
+  tradeName: string;
+  nif: string;
+  fiscalAddress: string;
+  fiscalCity: string;
+  fiscalZip: string;
+  fiscalCountry: string;
+  email: string;
+  phone: string;
+  vatRate: number;
+  invoiceSeries: string;
+  isTestData: boolean;
+}
+
+export interface Invoice {
+  id: string;
+  orderId: string;
+  invoiceNumber: string;
+  sequenceNumber: number;
+  issuedAt: string;
+  customerName: string | null;
+  customerNif: string | null;
+  baseAmount: number;
+  vatRate: number;
+  vatAmount: number;
+  totalAmount: number;
+  previousHash: string | null;
+  hash: string;
+  isTest: boolean;
+  void: boolean;
+}

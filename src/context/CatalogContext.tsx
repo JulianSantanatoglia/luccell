@@ -9,6 +9,7 @@ interface CatalogContextValue {
   products: Product[];
   loading: boolean;
   error: string | null;
+  offline: boolean;
   getCategory: (id: string) => Category | undefined;
   getBrand: (id: string) => Brand | undefined;
   getProductBySlug: (slug: string) => Product | undefined;
@@ -18,16 +19,48 @@ interface CatalogContextValue {
 
 const CatalogContext = createContext<CatalogContextValue | null>(null);
 
+const CACHE_KEY = "luccell-catalog-cache-v1";
+
+interface CatalogCache {
+  categories: Category[];
+  brands: Brand[];
+  products: Product[];
+}
+
+function readCache(): CatalogCache | null {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    return raw ? (JSON.parse(raw) as CatalogCache) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(data: CatalogCache) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(data));
+  } catch {
+    // localStorage lleno o no disponible (modo privado, etc.) — no es crítico
+  }
+}
+
 export function CatalogProvider({ children }: { children: ReactNode }) {
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [brands, setBrands] = useState<Brand[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cached = useMemo(() => readCache(), []);
+  const [categories, setCategories] = useState<Category[]>(cached?.categories ?? []);
+  const [brands, setBrands] = useState<Brand[]>(cached?.brands ?? []);
+  const [products, setProducts] = useState<Product[]>(cached?.products ?? []);
+  const [loading, setLoading] = useState(!cached);
   const [error, setError] = useState<string | null>(null);
+  const [offline, setOffline] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError(null);
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setOffline(true);
+      setLoading(false);
+      return;
+    }
 
     const [categoriesRes, brandsRes, productsRes] = await Promise.all([
       supabase.from("categories").select("*").order("name"),
@@ -37,19 +70,38 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 
     const firstError = categoriesRes.error ?? brandsRes.error ?? productsRes.error;
     if (firstError) {
-      setError(firstError.message);
+      // Sin catálogo en caché no hay nada que mostrar: error real.
+      // Con caché, tratamos el fallo como "seguimos offline" y usamos lo que ya había.
+      setOffline(true);
+      if (!cached) setError(firstError.message);
       setLoading(false);
       return;
     }
 
-    setCategories(categoriesRes.data ?? []);
-    setBrands(brandsRes.data ?? []);
-    setProducts((productsRes.data as DbProductRow[] | null)?.map(mapProduct) ?? []);
+    const fresh: CatalogCache = {
+      categories: categoriesRes.data ?? [],
+      brands: brandsRes.data ?? [],
+      products: (productsRes.data as DbProductRow[] | null)?.map(mapProduct) ?? [],
+    };
+
+    setCategories(fresh.categories);
+    setBrands(fresh.brands);
+    setProducts(fresh.products);
+    writeCache(fresh);
+    setOffline(false);
     setLoading(false);
-  }, []);
+  }, [cached]);
 
   useEffect(() => {
     load();
+  }, [load]);
+
+  useEffect(() => {
+    function handleOnline() {
+      load();
+    }
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
   }, [load]);
 
   const value = useMemo<CatalogContextValue>(() => {
@@ -59,6 +111,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       products,
       loading,
       error,
+      offline,
       getCategory: (id) => categories.find((c) => c.id === id),
       getBrand: (id) => brands.find((b) => b.id === id),
       getProductBySlug: (slug) => products.find((p) => p.slug === slug),
@@ -69,7 +122,7 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
       },
       refresh: load,
     };
-  }, [categories, brands, products, loading, error, load]);
+  }, [categories, brands, products, loading, error, offline, load]);
 
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>;
 }

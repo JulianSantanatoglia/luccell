@@ -1,12 +1,11 @@
 import { Link } from "react-router-dom";
+import { LogoMark } from "./LogoMark";
 
-export function Logo() {
+export function Logo({ dark = false }: { dark?: boolean }) {
   return (
-    <Link to="/" className="flex items-center gap-2 shrink-0">
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-sm font-bold text-white">
-        L
-      </span>
-      <span className="text-lg font-bold tracking-tight text-ink-900">Luccell</span>
+    <Link to="/" className="flex items-center gap-2.5 shrink-0">
+      <LogoMark size={36} />
+      <span className={`text-lg font-bold tracking-tight ${dark ? "text-white" : "text-ink-900"}`}>Luccell</span>
     </Link>
   );
 }

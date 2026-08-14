@@ -1,10 +1,19 @@
 import { Link } from "react-router-dom";
 import { motion, type Variants } from "framer-motion";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, CreditCard, ShieldCheck, Sparkles, Store, Truck } from "lucide-react";
 import { useCatalog } from "../context/CatalogContext";
 import { ProductGrid } from "../components/ProductGrid";
 import { SectionHeader } from "../components/SectionHeader";
 import { getCategoryIcon } from "../lib/categoryIcons";
+import { HeroIllustration } from "../components/illustrations/HeroIllustration";
+import { LogoMark } from "../components/LogoMark";
+
+const TRUST_ITEMS = [
+  { icon: Truck, title: "Envío a toda España", description: "Recibilo en tu casa en pocos días" },
+  { icon: Store, title: "Recogida en tienda", description: "Alicante, gratis y sin esperas" },
+  { icon: ShieldCheck, title: "Protección garantizada", description: "Productos pensados para cuidar tu móvil" },
+  { icon: CreditCard, title: "Pago 100% seguro", description: "Tarjeta, Apple Pay y Google Pay" },
+];
 
 const fadeUp: Variants = {
   hidden: { opacity: 0, y: 16 },
@@ -67,18 +76,37 @@ export function HomePage() {
           </motion.div>
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.85, rotate: -6 }}
-            animate={{ opacity: 1, scale: 1, rotate: 0 }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
+            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ duration: 0.7, ease: "easeOut" }}
             className="relative hidden md:block"
           >
-            <div className="ml-auto grid w-fit grid-cols-2 gap-4">
-              <motion.div animate={{ y: [0, -10, 0] }} transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }} className="h-28 w-28 rounded-[28px] bg-white/15 backdrop-blur" />
-              <motion.div animate={{ y: [0, 10, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut" }} className="mt-8 h-28 w-28 rounded-[28px] bg-white/25 backdrop-blur" />
-              <motion.div animate={{ y: [0, 8, 0] }} transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }} className="h-28 w-28 rounded-[28px] bg-white/25 backdrop-blur" />
-              <motion.div animate={{ y: [0, -8, 0] }} transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }} className="mt-8 h-28 w-28 rounded-[28px] bg-white/15 backdrop-blur" />
-            </div>
+            <HeroIllustration className="mx-auto w-full max-w-md drop-shadow-2xl" />
           </motion.div>
+        </div>
+      </section>
+
+      {/* Franja de confianza */}
+      <section className="border-b border-ink-100 bg-white">
+        <div className="container-page grid grid-cols-2 gap-6 py-8 sm:grid-cols-4">
+          {TRUST_ITEMS.map((item, i) => (
+            <motion.div
+              key={item.title}
+              initial={{ opacity: 0, y: 10 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: i * 0.08, duration: 0.4 }}
+              className="flex flex-col items-center gap-2 text-center sm:flex-row sm:items-start sm:text-left"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600">
+                <item.icon size={18} />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-ink-900">{item.title}</p>
+                <p className="text-xs text-ink-500">{item.description}</p>
+              </div>
+            </motion.div>
+          ))}
         </div>
       </section>
 
@@ -98,18 +126,20 @@ export function HomePage() {
                   variants={fadeUp}
                   custom={i}
                 >
-                  <Link to={`/catalogo?categoria=${c.slug}`}>
+                  <Link to={`/catalogo?categoria=${c.slug}`} className="group">
                     <motion.div
                       whileHover={{ y: -4, scale: 1.03 }}
                       whileTap={{ scale: 0.97 }}
                       className="flex flex-col items-center gap-2.5 rounded-[24px] border border-ink-100 bg-white p-5 text-center transition-shadow hover:shadow-lg hover:shadow-ink-200/40"
                     >
-                      <span
+                      <motion.span
+                        whileHover={{ rotate: [0, -8, 8, 0] }}
+                        transition={{ duration: 0.4 }}
                         className="flex h-12 w-12 items-center justify-center rounded-2xl text-white"
                         style={{ backgroundColor: c.color }}
                       >
                         <Icon size={22} />
-                      </span>
+                      </motion.span>
                       <span className="text-xs font-medium text-ink-700">{c.name}</span>
                     </motion.div>
                   </Link>
@@ -124,6 +154,43 @@ export function HomePage() {
           <SectionHeader title="Destacados" subtitle="Selección de la tienda" viewAllHref="/catalogo" />
           <ProductGrid products={featured} />
         </section>
+
+        {/* Banner de marca: protección */}
+        <motion.section
+          initial={{ opacity: 0, y: 20 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, margin: "-60px" }}
+          transition={{ duration: 0.5 }}
+          className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-ink-950 via-ink-900 to-brand-900 px-6 py-10 sm:px-12 sm:py-14"
+        >
+          <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-brand-500/20 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 left-10 h-56 w-56 rounded-full bg-accent-500/20 blur-3xl" />
+
+          <div className="relative flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left">
+            <motion.div
+              animate={{ y: [0, -8, 0] }}
+              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+            >
+              <LogoMark size={84} rounded="rounded-[26px]" />
+            </motion.div>
+            <div className="flex-1">
+              <h2 className="text-xl font-bold text-white sm:text-2xl">Tu móvil, siempre protegido</h2>
+              <p className="mt-2 max-w-lg text-sm text-white/70">
+                Carcasas resistentes, cristales templados y accesorios pensados para que tu teléfono
+                aguante el día a día. Esa es la idea detrás de Luccell.
+              </p>
+            </div>
+            <Link to="/catalogo?categoria=carcasas">
+              <motion.span
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.96 }}
+                className="flex shrink-0 items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-semibold text-ink-900"
+              >
+                Ver protección <ArrowRight size={16} />
+              </motion.span>
+            </Link>
+          </div>
+        </motion.section>
 
         {/* Más vendidos */}
         <section>

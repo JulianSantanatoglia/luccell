@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Clock, Mail, MapPin } from "lucide-react";
 import { useCatalog } from "../context/CatalogContext";
+import { Logo } from "./Logo";
 
 export function Footer() {
   const { categories } = useCatalog();
@@ -8,7 +9,7 @@ export function Footer() {
     <footer className="mt-16 border-t border-ink-100 bg-ink-950 text-ink-300">
       <div className="container-page grid gap-10 py-12 md:grid-cols-4">
         <div>
-          <span className="text-lg font-bold text-white">Luccell</span>
+          <Logo dark />
           <p className="mt-3 text-sm leading-relaxed">
             Accesorios para telefonía móvil. Del local a tu casa, con el mismo stock.
           </p>

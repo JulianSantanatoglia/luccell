@@ -131,6 +131,7 @@ export function CheckoutPage() {
       shipping_cost: shippingCost,
       discount_amount: discountAmount,
       coupon_code: coupon?.code ?? null,
+      customer_nif: (form.get("nif") as string) || null,
       total,
     });
 
@@ -169,6 +170,13 @@ export function CheckoutPage() {
       await supabase.rpc("increment_coupon_usage", { p_code: coupon.code });
     }
 
+    // La factura no debe bloquear la confirmación del pedido si falla:
+    // el pedido ya está guardado, y siempre se puede generar después desde el admin.
+    await supabase.rpc("generate_invoice", { p_order_id: orderId }).then(
+      () => {},
+      () => {}
+    );
+
     setOrderPlaced(true);
     clear();
     navigate("/pedido-confirmado", { state: { orderNumber, fulfillment, total } });
@@ -186,6 +194,7 @@ export function CheckoutPage() {
               <Field label="Nombre completo" name="nombre" required />
               <Field label="Teléfono" name="telefono" type="tel" required />
               <Field label="Email" name="email" type="email" required className="sm:col-span-2" />
+              <Field label="NIF/CIF (opcional, para factura completa)" name="nif" className="sm:col-span-2" />
             </div>
           </section>
 

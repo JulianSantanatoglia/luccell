@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Mail, MapPin, Phone, Store, Truck } from "lucide-react";
+import { ArrowLeft, FileText, Mail, MapPin, Phone, Store, Truck } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { formatPrice } from "../../lib/format";
 
@@ -55,20 +55,32 @@ export function AdminOrderDetailPage() {
   const { id } = useParams();
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [items, setItems] = useState<OrderItem[]>([]);
+  const [invoiceId, setInvoiceId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
+  const [generatingInvoice, setGeneratingInvoice] = useState(false);
 
   useEffect(() => {
     if (!id) return;
     Promise.all([
       supabase.from("orders").select("*").eq("id", id).single(),
       supabase.from("order_items").select("id, title, variant_color, unit_price, quantity").eq("order_id", id),
-    ]).then(([orderRes, itemsRes]) => {
+      supabase.from("invoices").select("id").eq("order_id", id).maybeSingle(),
+    ]).then(([orderRes, itemsRes, invoiceRes]) => {
       setOrder(orderRes.data);
       setItems(itemsRes.data ?? []);
+      setInvoiceId(invoiceRes.data?.id ?? null);
       setLoading(false);
     });
   }, [id]);
+
+  async function handleGenerateInvoice() {
+    if (!order) return;
+    setGeneratingInvoice(true);
+    const { data, error } = await supabase.rpc("generate_invoice", { p_order_id: order.id });
+    if (!error && data) setInvoiceId(data.id);
+    setGeneratingInvoice(false);
+  }
 
   async function handleStatusChange(status: string) {
     if (!order) return;
@@ -94,16 +106,34 @@ export function AdminOrderDetailPage() {
             {new Date(order.created_at).toLocaleString("es-ES", { dateStyle: "long", timeStyle: "short" })}
           </p>
         </div>
-        <select
-          value={order.status}
-          onChange={(e) => handleStatusChange(e.target.value)}
-          disabled={updating}
-          className="rounded-full border border-ink-200 bg-white px-4 py-2.5 text-sm font-medium text-ink-700"
-        >
-          {STATUS_OPTIONS.map((s) => (
-            <option key={s} value={s}>{STATUS_LABELS[s]}</option>
-          ))}
-        </select>
+        <div className="flex items-center gap-2">
+          {invoiceId ? (
+            <Link
+              to={`/admin/facturas/${invoiceId}`}
+              className="flex items-center gap-1.5 rounded-full border border-ink-200 bg-white px-4 py-2.5 text-sm font-medium text-ink-700 hover:border-brand-400"
+            >
+              <FileText size={15} /> Ver factura
+            </Link>
+          ) : (
+            <button
+              onClick={handleGenerateInvoice}
+              disabled={generatingInvoice}
+              className="flex items-center gap-1.5 rounded-full border border-ink-200 bg-white px-4 py-2.5 text-sm font-medium text-ink-700 hover:border-brand-400 disabled:opacity-50"
+            >
+              <FileText size={15} /> {generatingInvoice ? "Generando..." : "Generar factura"}
+            </button>
+          )}
+          <select
+            value={order.status}
+            onChange={(e) => handleStatusChange(e.target.value)}
+            disabled={updating}
+            className="rounded-full border border-ink-200 bg-white px-4 py-2.5 text-sm font-medium text-ink-700"
+          >
+            {STATUS_OPTIONS.map((s) => (
+              <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       <div className="grid gap-6 sm:grid-cols-2">

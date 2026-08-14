@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Download, Plus, Search, Trash2 } from "lucide-react";
+import { Download, Percent, Plus, Search, Trash2, X } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useCatalog } from "../../context/CatalogContext";
 import { mapProduct, type DbProductRow } from "../../lib/mapProduct";
@@ -17,6 +17,10 @@ export function AdminProductsPage() {
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [discountPanelOpen, setDiscountPanelOpen] = useState(false);
+  const [discountPercent, setDiscountPercent] = useState("15");
+  const [applyingDiscount, setApplyingDiscount] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -54,7 +58,77 @@ export function AdminProductsPage() {
     setBusyId(null);
   }
 
-  const filtered = products.filter((p) => p.title.toLowerCase().includes(query.toLowerCase()));
+  const filtered = useMemo(
+    () => products.filter((p) => p.title.toLowerCase().includes(query.toLowerCase())),
+    [products, query]
+  );
+
+  const allFilteredSelected = filtered.length > 0 && filtered.every((p) => selected.has(p.id));
+
+  function toggleSelectAll() {
+    setSelected((prev) => {
+      if (allFilteredSelected) {
+        const next = new Set(prev);
+        filtered.forEach((p) => next.delete(p.id));
+        return next;
+      }
+      const next = new Set(prev);
+      filtered.forEach((p) => next.add(p.id));
+      return next;
+    });
+  }
+
+  function toggleSelect(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function clearSelection() {
+    setSelected(new Set());
+    setDiscountPanelOpen(false);
+  }
+
+  async function handleApplyDiscount() {
+    const percent = Number(discountPercent);
+    if (!percent || percent <= 0 || percent >= 100) return;
+    setApplyingDiscount(true);
+
+    const targets = products.filter((p) => selected.has(p.id));
+    await Promise.all(
+      targets.map((p) => {
+        const basePrice = p.compareAtPrice ?? p.price;
+        const newPrice = Math.round(basePrice * (1 - percent / 100) * 100) / 100;
+        return supabase
+          .from("products")
+          .update({ price: newPrice, compare_at_price: basePrice, on_sale: true })
+          .eq("id", p.id);
+      })
+    );
+
+    await load();
+    await refresh();
+    setApplyingDiscount(false);
+    setDiscountPanelOpen(false);
+    clearSelection();
+  }
+
+  async function handleRemoveDiscount() {
+    setApplyingDiscount(true);
+    const targets = products.filter((p) => selected.has(p.id) && p.compareAtPrice != null);
+    await Promise.all(
+      targets.map((p) =>
+        supabase.from("products").update({ price: p.compareAtPrice, compare_at_price: null, on_sale: false }).eq("id", p.id)
+      )
+    );
+    await load();
+    await refresh();
+    setApplyingDiscount(false);
+    clearSelection();
+  }
 
   function handleExport() {
     downloadCsv(
@@ -105,6 +179,70 @@ export function AdminProductsPage() {
         />
       </div>
 
+      {selected.size > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+          >
+            <div className="flex flex-wrap items-center gap-3 rounded-[20px] border border-brand-200 bg-brand-50 px-5 py-3">
+              <span className="text-sm font-semibold text-brand-700">{selected.size} seleccionados</span>
+              <button
+                onClick={() => setDiscountPanelOpen((v) => !v)}
+                className="flex items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-500"
+              >
+                <Percent size={14} /> Aplicar descuento
+              </button>
+              <button
+                onClick={handleRemoveDiscount}
+                disabled={applyingDiscount}
+                className="rounded-full border border-brand-200 bg-white px-4 py-2 text-sm font-medium text-brand-700 disabled:opacity-50"
+              >
+                Quitar descuento
+              </button>
+              <button
+                onClick={clearSelection}
+                className="ml-auto flex items-center gap-1 text-sm font-medium text-ink-500 hover:text-ink-800"
+              >
+                <X size={14} /> Cancelar selección
+              </button>
+            </div>
+
+            {discountPanelOpen && (
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+                className="mt-2 flex items-center gap-3 rounded-[20px] border border-ink-100 bg-white px-5 py-4"
+              >
+                <label className="flex items-center gap-2 text-sm text-ink-700">
+                  Descuento del
+                  <input
+                    type="number"
+                    min={1}
+                    max={99}
+                    value={discountPercent}
+                    onChange={(e) => setDiscountPercent(e.target.value)}
+                    className="w-20 rounded-lg border border-ink-200 px-2 py-1.5 text-center outline-none focus:border-brand-400"
+                  />
+                  %
+                </label>
+                <span className="text-xs text-ink-400">
+                  Se calcula sobre el precio actual (o el precio original si ya tenían oferta).
+                </span>
+                <motion.button
+                  whileTap={{ scale: 0.97 }}
+                  onClick={handleApplyDiscount}
+                  disabled={applyingDiscount}
+                  className="ml-auto rounded-full bg-brand-600 px-5 py-2 text-sm font-semibold text-white hover:bg-brand-500 disabled:opacity-60"
+                >
+                  {applyingDiscount ? "Aplicando..." : `Aplicar a ${selected.size} producto${selected.size > 1 ? "s" : ""}`}
+                </motion.button>
+              </motion.div>
+            )}
+          </motion.div>
+        )}
+
       {loading ? (
         <p className="text-sm text-ink-500">Cargando productos...</p>
       ) : (
@@ -112,6 +250,15 @@ export function AdminProductsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-ink-100 text-left text-xs uppercase tracking-wide text-ink-400">
+                <th className="w-10 px-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={allFilteredSelected}
+                    onChange={toggleSelectAll}
+                    className="h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-400"
+                    aria-label="Seleccionar todos"
+                  />
+                </th>
                 <th className="px-4 py-3">Producto</th>
                 <th className="px-4 py-3">Categoría</th>
                 <th className="px-4 py-3">Marca</th>
@@ -131,8 +278,17 @@ export function AdminProductsPage() {
                     key={p.id}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: busyId === p.id ? 0.5 : 1 }}
-                    className="border-b border-ink-50 last:border-0"
+                    className={`border-b border-ink-50 last:border-0 ${selected.has(p.id) ? "bg-brand-50/40" : ""}`}
                   >
+                    <td className="px-4 py-3">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(p.id)}
+                        onChange={() => toggleSelect(p.id)}
+                        className="h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-400"
+                        aria-label={`Seleccionar ${p.title}`}
+                      />
+                    </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
                         <div className="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-ink-50">
@@ -145,7 +301,12 @@ export function AdminProductsPage() {
                     </td>
                     <td className="px-4 py-3 text-ink-600">{category?.name}</td>
                     <td className="px-4 py-3 text-ink-600">{brand?.name}</td>
-                    <td className="px-4 py-3 text-ink-900">{formatPrice(p.price)}</td>
+                    <td className="px-4 py-3 text-ink-900">
+                      {formatPrice(p.price)}
+                      {p.compareAtPrice && (
+                        <span className="ml-1.5 text-xs text-ink-400 line-through">{formatPrice(p.compareAtPrice)}</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3">
                       <span className={stock === 0 ? "font-medium text-accent-500" : "text-ink-600"}>{stock} u.</span>
                     </td>

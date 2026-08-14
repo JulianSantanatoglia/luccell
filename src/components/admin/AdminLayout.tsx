@@ -1,7 +1,8 @@
 import { NavLink, Navigate, Outlet, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { LayoutDashboard, LogOut, Package, Receipt, ShoppingBag, Store, Tag, Users } from "lucide-react";
+import { FileText, LayoutDashboard, LogOut, Package, Receipt, Settings, ShoppingBag, Store, Tag, Users } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { PendingSyncIndicator } from "./PendingSyncIndicator";
 
 const NAV_ITEMS = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -11,6 +12,8 @@ const NAV_ITEMS = [
   { to: "/admin/cupones", label: "Cupones", icon: Tag },
   { to: "/admin/catalogo", label: "Categorías y marcas", icon: Store },
   { to: "/admin/tpv", label: "TPV", icon: ShoppingBag },
+  { to: "/admin/facturas", label: "Facturas", icon: FileText },
+  { to: "/admin/facturacion", label: "Config. fiscal", icon: Settings },
 ];
 
 export function AdminLayout() {
@@ -57,7 +60,8 @@ export function AdminLayout() {
           ))}
         </nav>
 
-        <div className="space-y-1 border-t border-ink-800 p-3">
+        <div className="space-y-2 border-t border-ink-800 p-3">
+          <PendingSyncIndicator />
           <Link
             to="/"
             className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-300 hover:bg-ink-800 hover:text-white"
@@ -74,11 +78,14 @@ export function AdminLayout() {
       </aside>
 
       <div className="flex-1">
-        <header className="flex h-16 items-center justify-between border-b border-ink-100 bg-white px-4 md:hidden">
+        <header className="flex h-16 items-center justify-between gap-2 border-b border-ink-100 bg-white px-4 md:hidden">
           <span className="font-bold text-ink-900">Luccell Admin</span>
-          <button onClick={signOut} className="text-sm font-medium text-ink-500">
-            Salir
-          </button>
+          <div className="flex items-center gap-2">
+            <PendingSyncIndicator compact />
+            <button onClick={signOut} className="text-sm font-medium text-ink-500">
+              Salir
+            </button>
+          </div>
         </header>
         <nav className="flex gap-1 overflow-x-auto border-b border-ink-100 bg-white px-3 py-2 md:hidden">
           {NAV_ITEMS.map((item) => (
